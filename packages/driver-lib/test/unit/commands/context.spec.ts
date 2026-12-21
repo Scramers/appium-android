@@ -236,6 +236,30 @@ describe('Context', function () {
       assert.strictEqual(typeof driver.proxyCommand, 'function');
       assert.strictEqual(driver.jwpProxyActive, true);
     });
+    it('should start a WebView with a server log handler without changing the driver options', async function () {
+      const logHandler = sandbox.stub();
+      const chromeOptions = {Arguments: ['--disable-popup-blocking'], prefs: {existing: true}};
+      const chromeLoggingPrefs = {browser: 'ALL'};
+      const opts = Object.assign(driver.opts, {
+        logHandler,
+        chromedriverPort: 9515,
+        chromeOptions,
+        chromeLoggingPrefs,
+        'goog:chromeOptions': {prefs: {extra: true}},
+        'goog:loggingPrefs': {performance: 'ALL'},
+      });
+
+      await driver.startChromedriverProxy('WEBVIEW_1', []);
+
+      const caps = (Chromedriver.prototype.start as sinon.SinonStub).firstCall.args[0];
+      assert.strictEqual(caps.chromeOptions.androidUseRunningApp, true);
+      assert.deepStrictEqual(caps.chromeOptions.args, ['--disable-popup-blocking']);
+      assert.deepStrictEqual(caps.chromeOptions.prefs, {existing: true, extra: true});
+      assert.deepStrictEqual(caps.loggingPrefs, {browser: 'ALL', performance: 'ALL'});
+      assert.deepStrictEqual(chromeOptions, {Arguments: ['--disable-popup-blocking'], prefs: {existing: true}});
+      assert.deepStrictEqual(chromeLoggingPrefs, {browser: 'ALL'});
+      assert.strictEqual(opts.logHandler, logHandler);
+    });
     it('should be able to extract package from context name', async function () {
       driver.opts.appPackage = 'pkg';
       driver.opts.extractChromeAndroidPackageFromContextName = true;
@@ -343,6 +367,19 @@ describe('Context', function () {
     });
   });
   describe('startChromeSession', function () {
+    it('should start Chrome when the server has a log handler', async function () {
+      Object.assign(driver.opts, {
+        logHandler: sandbox.stub(),
+        appPackage: 'com.android.chrome',
+        chromedriverPort: 9515,
+      });
+
+      await driver.startChromeSession();
+
+      const caps = (Chromedriver.prototype.start as sinon.SinonStub).firstCall.args[0];
+      assert.strictEqual(caps.chromeOptions.androidPackage, 'com.android.chrome');
+      assert.strictEqual(driver.curContext, CHROMIUM_WIN);
+    });
     for (const chromedriverForwardBiDi of [true, false]) {
       it(`should ${chromedriverForwardBiDi ? 'enable' : 'disable'} BiDi forwarding according to the capability`, async function () {
         const webSocketUrl = 'ws://127.0.0.1:9515/session/chrome-session';

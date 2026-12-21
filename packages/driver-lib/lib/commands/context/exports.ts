@@ -251,6 +251,16 @@ export async function setWindow(this: AndroidDriver, handle: string): Promise<vo
   await proxyChromedriverCommand.bind(this)('/window', 'POST', {handle});
 }
 
+function copyChromedriverOptions(opts: AndroidDriver['opts']): Parameters<typeof setupNewChromedriver>[0] {
+  // Server options can include callbacks such as logHandler. Only deep-copy the
+  // two objects Chromedriver setup merges into and normalizes in place.
+  return {
+    ...opts,
+    chromeOptions: structuredClone(opts.chromeOptions),
+    chromeLoggingPrefs: structuredClone(opts.chromeLoggingPrefs),
+  };
+}
+
 /**
  * Turns on proxying to an existing Chromedriver session or creates a new one.
  *
@@ -272,8 +282,7 @@ export async function startChromedriverProxy(
     cd = this.sessionChromedrivers[context];
     await setupExistingChromedriver.bind(this)(cd, context);
   } else {
-    // XXX: this suppresses errors about putting arbitrary stuff on opts
-    const opts = structuredClone(this.opts) as any;
+    const opts = copyChromedriverOptions(this.opts);
     opts.chromeUseRunningApp = true;
 
     // if requested, tell chromedriver to attach to the android package we have
@@ -444,8 +453,7 @@ export async function mobileGetChromeCapabilities(this: AndroidDriver): Promise<
  */
 export async function startChromeSession(this: AndroidDriver): Promise<void> {
   this.log.info('Starting a chrome-based browser session');
-  // XXX: this suppresses errors about putting arbitrary stuff on opts
-  const opts = structuredClone(this.opts) as any;
+  const opts = copyChromedriverOptions(this.opts);
 
   const knownPackages = [
     'org.chromium.chrome.shell',
